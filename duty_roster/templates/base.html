@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ page_title }} - Duty Roster</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+    <aside id="sidebar" class="sidebar">
+        <div class="brand">
+            Invigil<span class="brand-accent">Pro</span>
+            <span class="brand-sub">Duty Roster Scheduler</span>
+        </div>
+        <nav class="nav-links">
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('index') %} active{% endif %}" href="{{ url_for('index') }}">Dashboard</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('teacher') and request.endpoint != "teacher_schedule" %} active{% endif %}" href="{{ url_for('teachers') }}">Teachers</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('rooms') %} active{% endif %}" href="{{ url_for('rooms') }}">Rooms</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('slot') %} active{% endif %}" href="{{ url_for('slots') }}">Slots</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('assign') %} active{% endif %}" href="{{ url_for('assign') }}">Assign</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('report') %} active{% endif %}" href="{{ url_for('report') }}">Report</a>
+            <a class="nav-link{% if request.endpoint and request.endpoint.startswith('teacher_schedule') %} active{% endif %}" href="{{ url_for('teacher_schedule') }}">Teacher Schedule</a>
+        </nav>
+        <div class="sidebar-footer">
+            <form method="post" action="{{ url_for('data', action='save') }}">
+                <button class="btn btn-secondary" type="submit">Save</button>
+            </form>
+            <form method="post" action="{{ url_for('data', action='load') }}">
+                <button class="btn btn-secondary" type="submit">Load</button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Toggle navigation"
+                    aria-expanded="false">&#9776;</button>
+                <h1>{{ page_title }}</h1>
+            </div>
+            <div class="topbar-actions">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('pdf_roster') }}">Class Roster PDF</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('pdf_teachers') }}">All Teachers PDF</a>
+            </div>
+        </header>
+
+        <main class="content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-list">
+                {% for category, message in messages %}
+                <div class="flash flash-{{ 'warning' if category == 'message' else category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+<script>function addDate(b){const i=b.previousElementSibling.cloneNode();i.value='';b.before(i)}</script>
+</body>
+
+</html>

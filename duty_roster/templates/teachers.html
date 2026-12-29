@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Add Teacher</h2>
+  <form method="post" class="form-grid">
+    <div class="field"><label>Name</label><input name="name" required></div>
+    <div class="field"><label>Designation</label><select name="designation">{% for r in CAPS %}<option>{{ r }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary">Add Teacher</button>
+  </form>
+</div>
+<div class="card">
+  <h2>Designation Caps</h2>
+  <p>Set the maximum duties for every teacher in a designation. This replaces individual caps in that group and sets the default for new teachers.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Designation</th><th>Cap per teacher</th><th>Apply</th></tr></thead>
+    <tbody>
+    {% for role, cap in CAPS.items() %}
+      <tr>
+        <td><strong>{{ role }}</strong></td>
+        <td colspan="2">
+          <form method="post" action="{{ url_for('designation_cap') }}" class="row-actions">
+            <input type="hidden" name="designation" value="{{ role }}">
+            <input type="number" name="cap" value="{{ cap }}" min="0" max="{{ MAX_CAP }}" required aria-label="{{ role }} cap">
+            <button class="btn btn-primary" type="submit">Apply to all</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="muted">Run Assignment after changing caps to rebuild the roster. Teaching Assistants and Fellows can still receive labeled extra duties when needed.</p>
+</div>
+<div class="card">
+  <h2>Teachers</h2>
+  <form method="get" class="form-grid">
+    <div class="field"><label>Search by teacher name</label><input name="q" value="{{ query }}" placeholder="Enter a name"></div>
+    <button class="btn btn-primary">Search</button><a class="btn btn-secondary" href="{{ url_for('teachers') }}">Clear</a>
+  </form>
+</div>
+{% for role, teachers in groups %}
+<div class="card">
+  <h2>{{ role }} <span class="badge badge-{{ role|lower|replace(' ','-') }}">{{ teachers|length }}</span></h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Exclude</th><th>Name</th><th>Min</th><th>Max Cap</th><th>Current Duties</th><th>Action</th></tr></thead>
+    <tbody>
+    {% for i,t in teachers %}
+      <tr>
+        <td class="cell-center"><form method="post" action="{{ url_for('exclude', tid=i) }}"><input type="checkbox" name="excluded" aria-label="Exclude {{ t.name }}" onchange="this.form.submit()" {{ 'checked' if t.excluded }}></form></td>
+        <td><strong>{{ t.name }}</strong></td><td>{{ t.min_duties }}</td><td>{{ t.max_cap }}</td><td>{{ counts[i] }}</td>
+        <td><div class="row-actions">
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('edit_teacher', tid=i) }}">Edit</a>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('pdf_teacher', tid=i) }}">PDF</a>
+          <form method="post" action="{{ url_for('teacher_action', tid=i, action='clear') }}" data-confirm="Clear preferences for {{ t.name }}?"><button class="btn btn-warning btn-sm">Clear preferences</button></form>
+          <form method="post" action="{{ url_for('teacher_action', tid=i, action='delete') }}" data-confirm="Delete {{ t.name }}?"><button class="btn btn-danger btn-sm">Delete</button></form>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% else %}
+<div class="card">No matching teachers.</div>
+{% endfor %}
+{% endblock %}

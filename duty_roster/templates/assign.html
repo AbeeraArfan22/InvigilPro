@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block content %}
+<div class="card assign-topbar"><div class="card-header"><div class="actions-row"><form method="post" action="{{ url_for('assign_action', action='run') }}"><button class="btn btn-primary">Run Assignment</button></form><form method="post" action="{{ url_for('assign_action', action='shuffle') }}"><button class="btn btn-warning">Shuffle</button></form><form method="post" action="{{ url_for('assign_action', action='undo') }}"><button class="btn btn-secondary">Undo ({{ S.history|length }})</button></form><a class="btn btn-secondary" href="{{ url_for('export_csv') }}">Download CSV</a><a class="btn btn-secondary" href="{{ url_for('pdf_roster') }}">Download PDF</a></div>
+<span class="badge {{ 'badge-short' if problems else 'badge-acknowledged' }}">{{ problems|length ~ ' issue(s)' if problems else 'All checks passed' }}</span></div>
+<p class="mb-sm"><strong>Seats needed: {{ needed }}. Capacity of included teachers: {{ total }}.</strong>{% if needed > total %} Regular capacity short by {{ needed-total }}. TA/TF extra duties are allowed and labeled.{% endif %}</p>
+<div class="check-pills">{% for m in problems %}<div class="check-pill check-fail">&#10007; {{ m }}</div>{% else %}<div class="check-pill check-pass">&#10003; Hard rules, 2 per room, fixed duties</div>{% endfor %}</div></div>
+{% if gaps %}<div class="card"><h2>Unfilled Seats ({{ gaps|length }})</h2><ul>{% for g in gaps %}<li>{{ g.slot.date }}, {{ g.slot.start }}-{{ g.slot.end }}, {{ g.room }}, seat {{ g.seat+1 }}</li>{% endfor %}</ul></div>{% endif %}
+{% for date, day_slots in slots_sorted|groupby('date') %}<div class="card date-card"><div class="date-card-header"><h2 class="date-card-title">{{ day_slots[0].day }}, {{ date }}</h2><span class="badge badge-gold">{{ day_slots|length }} slot(s)</span></div>
+{% for s in day_slots %}<div class="time-block"><div class="time-block-header"><span class="time-range-badge">{{ s.start }}-{{ s.end }}</span><span class="muted">Slot {{ s.slot_number }}</span></div><div class="table-wrap"><table><thead><tr><th>Room</th><th>Invigilator 1</th><th>Invigilator 2</th><th>Status</th></tr></thead><tbody>{% for r in ROOMS[:s.rooms_needed] %}{% set x=seats.get((s.id,r,0)) %}{% set y=seats.get((s.id,r,1)) %}<tr{% if not (x and y) %} class="row-short"{% endif %}><td><strong>{{ r }}</strong></td>
+{% for a in [x,y] %}<td>{% if a %}{{ S.teachers[a.teacher].name }}{% if a.fixed %} <span class="chip">fixed</span>{% endif %}{% if a.extra %} <span class="chip">Extra ? cap full</span>{% endif %}{% else %}Unassigned{% endif %}</td>{% endfor %}<td><span class="badge {{ 'badge-acknowledged' if x and y else 'badge-short' }}">{{ 'Complete' if x and y else 'Short' }}</span></td></tr>{% endfor %}</tbody></table></div></div>{% endfor %}</div>{% endfor %}
+<div class="card transfer-card">
+  <h2>Transfer or Switch Duty</h2>
+  <form method="post" action="{{ url_for('assign_action', action='move') }}" class="form-grid"
+        id="duty-move-form" data-options-url="{{ url_for('move_options') }}">
+    <div class="field">
+      <label for="move-mode">Action</label>
+      <select name="mode" id="move-mode">
+        <option value="transfer">Transfer to a teacher</option>
+        <option value="switch">Switch with another duty</option>
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="move-seat">Selected duty / seat</label>
+      <select name="seat" id="move-seat" required>
+        {% for s in slots_sorted %}{% for r in ROOMS[:s.rooms_needed] %}{% for n in [0,1] %}
+          {% set a=seats.get((s.id,r,n)) %}
+          <option value='{{ [s.id,r,n]|tojson }}' {{ 'disabled' if a and a.fixed }}>
+            {{ label(s) }} · {{ r }} · Seat {{ n+1 }} · {{ S.teachers[a.teacher].name if a else 'Empty' }}{{ ' (fixed)' if a and a.fixed }}
+          </option>
+        {% endfor %}{% endfor %}{% endfor %}
+      </select>
+    </div>
+    <div class="field field-wide">
+      <label for="move-target" id="move-target-label">Eligible teachers</label>
+      <select id="move-target" required disabled></select>
+      <input type="hidden" id="move-value" name="teacher">
+      <p class="muted" id="move-status" aria-live="polite">Select a duty to see available choices.</p>
+    </div>
+    <button class="btn btn-warning" id="move-submit" disabled>Transfer Duty</button>
+  </form>
+</div>
+{% endblock %}

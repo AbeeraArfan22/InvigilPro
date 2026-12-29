@@ -1,0 +1,13 @@
+.network-header,.network-legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.network-header label{display:flex;flex-direction:column;gap:4px}
+.network-legend{justify-content:flex-start;margin:12px 0}
+.network-legend span{display:inline-flex;align-items:center;gap:6px}
+.network-dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.network-dot.teacher{background:#397cb8}.network-dot.slot{background:#16816c}
+.network-reset{margin-left:auto}
+.network-scroll{border:1px solid var(--border);border-radius:12px;overflow:auto;max-height:620px;background:var(--surface)}
+.network-svg{display:block;width:100%}
+.network-svg text{font-family:system-ui,sans-serif;fill:var(--text)}
+.network-svg .network-node{cursor:pointer;outline:none}
+.network-svg .network-node:focus circle{stroke:var(--text);stroke-width:3}
+.network-detail{min-height:1.5em;margin:10px 0 0}

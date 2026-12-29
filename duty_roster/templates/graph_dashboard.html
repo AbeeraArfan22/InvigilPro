@@ -1,0 +1,25 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='networks.css') }}">
+{% for kind, title, description in [
+  ('teacher-slot', 'Teacher–Slot Graph', 'Lines connect each teacher to their assigned exam slots.'),
+  ('collaboration', 'Teacher Collaboration Graph (Undirected)', 'Lines connect teachers who share a room in the same slot. Thicker lines indicate more shared duties.')
+] %}
+<section class="card network-panel" data-kind="{{ kind }}" data-url="{{ url_for('roster_graph', kind=kind) }}">
+  <div class="network-header">
+    <div><h2>{{ title }}</h2><p class="muted">{{ description }}</p></div>
+    <label>Exam date
+      <select class="network-date">
+        <option value="">All dates</option>
+        {% for day, day_slots in slots_sorted|groupby('date') %}<option value="{{ day }}">{{ day }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="network-legend">
+    <span><i class="network-dot teacher"></i> Teacher</span>
+    {% if kind == 'teacher-slot' %}<span><i class="network-dot slot"></i> Exam slot</span>{% endif %}
+    <button class="btn btn-secondary btn-sm network-reset" type="button">Clear selection</button>
+  </div>
+  <div class="network-scroll"><svg class="network-svg" role="img" aria-label="{{ title }}"></svg></div>
+  <p class="network-detail muted" aria-live="polite">Select a node to highlight its connections.</p>
+</section>
+{% endfor %}
+<script src="{{ url_for('static', filename='networks.js') }}" defer></script>

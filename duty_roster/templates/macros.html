@@ -1,0 +1,1 @@
+{% macro dates(name, values) %}{% for v in values %}<input type="date" name="{{ name }}" value="{{ v }}">{% endfor %}<input type="date" name="{{ name }}"><button type="button" onclick="addDate(this)">+ date</button>{% endmacro %}
