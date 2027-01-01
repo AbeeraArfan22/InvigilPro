@@ -50,9 +50,10 @@ def heap_key(t, s, rows, rng):
     today = sum(m["date"] == s["date"] for m in mine)
     preferred = (s["day"] in t["preferred_days"] or s["date"] in t["preferred_dates"]
                  or s["slot_number"] in t["preferred_slot_numbers"])
-    # Keep priority designations on days they already work when possible.
+    # Prefer a second shift over a third on the same day.
+    daily_load = max(0, today - 1)
     day_spread = int(today == 0) if t["designation"] in PAIRING else 0
-    return (len(mine) >= t["min_duties"], day_spread, not preferred, len(mine) / t["max_cap"],
+    return (len(mine) >= t["min_duties"], daily_load, day_spread, not preferred, len(mine) / t["max_cap"],
             len(mine), rng.random(), int(t["id"]))
 
 def free_seats(s, rows):
@@ -111,6 +112,9 @@ def assign_all(seed=None):
                 teacher = min(candidates, key=lambda t: len(duties(t["id"], rows)) / t["max_cap"])
                 rows.append({"slot": slot["id"], "room": room, "seat": seat,
                              "teacher": teacher["id"], "fixed": False})
+    from workday_rules import spread_duties, warnings as workday_warnings
+    spread_duties(rows)
+    warnings.extend(workday_warnings(rows))
     mark_extra(rows)
     state["assignments"] = rows
     return warnings
@@ -144,7 +148,13 @@ def transfer_reasons(key, teacher_id):
     if current and current["teacher"] == teacher_id:
         return ["teacher already holds this duty"]
     rows = [a for a in state["assignments"] if seat_key(a) != key]
-    return violations(state["teachers"][teacher_id], state["slots"][key[0]], rows, allow_extra=True)
+    why = violations(state["teachers"][teacher_id], state["slots"][key[0]], rows, allow_extra=True)
+    if why:
+        return why
+    from workday_rules import move_violations
+    proposed = rows + [{"slot": key[0], "room": key[1], "seat": key[2], "teacher": teacher_id}]
+    affected = [teacher_id] + ([current["teacher"]] if current else [])
+    return move_violations(state["assignments"], proposed, affected)
 
 def transfer(slot_id, room, seat, teacher_id):
     """Give a seat (filled or empty) to teacher_id. Returns reasons if refused."""
@@ -166,8 +176,13 @@ def switch_reasons(first, second):
     if a["fixed"] or b["fixed"]:
         return ["fixed duties cannot be switched"]
     remaining = [r for r in state["assignments"] if seat_key(r) not in (first, second)]
-    return (violations(state["teachers"][a["teacher"]], state["slots"][second[0]], remaining, allow_extra=True)
-            + violations(state["teachers"][b["teacher"]], state["slots"][first[0]], remaining, allow_extra=True))
+    why = (violations(state["teachers"][a["teacher"]], state["slots"][second[0]], remaining, allow_extra=True)
+           + violations(state["teachers"][b["teacher"]], state["slots"][first[0]], remaining, allow_extra=True))
+    if why:
+        return why
+    from workday_rules import move_violations
+    proposed = remaining + [dict(a, teacher=b["teacher"]), dict(b, teacher=a["teacher"])]
+    return move_violations(state["assignments"], proposed, [a["teacher"], b["teacher"]])
 
 def switch_duties(first, second):
     why = switch_reasons(first, second)

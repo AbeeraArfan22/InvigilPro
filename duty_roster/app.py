@@ -253,10 +253,11 @@ def settings():
 
 @app.route("/assign")
 def assign():
+    from workday_rules import warnings as workday_warnings
     needed, total = scheduler.capacity()
     seats = {(a["slot"], a["room"], a["seat"]): a for a in state["assignments"]}
     return render_template("assign.html", needed=needed, total=total, seats=seats,
-                           gaps=scheduler.unfilled(), problems=scheduler.verify())
+                           gaps=scheduler.unfilled(), problems=scheduler.verify() + workday_warnings(state["assignments"]))
 
 def parse_seat(value):
     key = json.loads(value)

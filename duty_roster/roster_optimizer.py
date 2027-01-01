@@ -2,6 +2,7 @@
 
 
 from itertools import combinations
+from collections import Counter
 
 CLUSTERED_DESIGNATIONS = {"Lecturer", "Assistant Professor", "Associate Professor"}
 
@@ -97,6 +98,8 @@ def _optimize(slots, teachers, fixed, rooms, settings, preferred_workdays=None):
         if teacher["excluded"]:
             continue
         assigned = fixed_by_teacher.get(tid, [])
+        fixed_days = Counter(s["date"] for s in assigned)
+        day_nodes = {}
         remaining = teacher["max_cap"] - len(assigned)
         extra_allowed = teacher["designation"] in ("Teaching Assistant", "Teaching Fellow") and teacher["max_cap"] > 0
         if remaining <= 0 and not extra_allowed:
@@ -132,8 +135,17 @@ def _optimize(slots, teachers, fixed, rooms, settings, preferred_workdays=None):
                     possible.append(slot)
             if not possible:
                 continue
+            day = group[0]["date"]
+            if day not in day_nodes:
+                day_nodes[day] = flow.node()
+                # Two shifts per day are preferred. Additional shifts remain
+                # available at increasing cost when coverage requires them.
+                for n in range(fixed_days[day], sum(g[0]["date"] == day for g in groups)):
+                    overflow = max(0, n - 1)
+                    cost = 0 if not overflow else 6000 + 1000 * (overflow - 1)
+                    flow.edge(teacher_node, day_nodes[day], 1, cost)
             group_node = flow.node()
-            flow.edge(teacher_node, group_node, 1, 0)
+            flow.edge(day_nodes[day], group_node, 1, 0)
             for slot in possible:
                 preferred = (slot["day"] in teacher["preferred_days"]
                              or slot["date"] in teacher["preferred_dates"]
@@ -159,17 +171,21 @@ def _optimize(slots, teachers, fixed, rooms, settings, preferred_workdays=None):
 def _workday_score(rows, teachers, slots):
     """Compare coverage, priority workload, extra duties and days worked."""
     dates = {s["id"]: s["date"] for s in slots}
-    counts, days = {}, {}
+    counts, days, daily_counts = {}, {}, Counter()
     for row in rows:
         tid = row["teacher"]
         counts[tid] = counts.get(tid, 0) + 1
         days.setdefault(tid, set()).add(dates[row["slot"]])
+        daily_counts[tid, dates[row["slot"]]] += 1
     priority = [t for t in teachers.values() if t["designation"] in CLUSTERED_DESIGNATIONS]
     priority_units = sum(min(counts.get(t["id"], 0), t["max_cap"]) for t in priority)
     complete = sum(t["max_cap"] > 0 and counts.get(t["id"], 0) >= t["max_cap"] for t in priority)
     extras = sum(max(0, n - teachers[tid]["max_cap"]) for tid, n in counts.items())
     worked_days = sum(len(days.get(t["id"], ())) for t in priority)
-    return len(rows), priority_units, complete, -extras, -worked_days
+    one_day = sum(n >= 2 and len(days[tid]) < 2 for tid, n in counts.items())
+    over_three = sum(max(0, len(days.get(t["id"], ())) - 3) for t in priority)
+    overload = sum(max(0, n - 2) for n in daily_counts.values())
+    return len(rows), priority_units, complete, -extras, -over_three, -one_day, -overload, -worked_days
 
 
 def _preferred_workdays(rows, slots, teachers, settings, fixed):
@@ -207,7 +223,8 @@ def _preferred_workdays(rows, slots, teachers, settings, fixed):
         def rank(days):
             seats = sum(capacity.get(d, 0) for d in days)
             retained = sum(s["date"] in days for s in current)
-            return (max(0, target - seats), len(days), -retained, -seats, tuple(sorted(days)))
+            return (max(0, target - seats), max(0, min(2, target) - len(days)),
+                    len(days), -retained, -seats, tuple(sorted(days)))
         best = min(candidates, key=rank, default=set())
         if best:
             result[tid] = best
